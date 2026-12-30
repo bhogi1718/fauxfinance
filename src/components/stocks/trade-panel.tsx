@@ -119,6 +119,7 @@ export function TradePanel({ symbol, initialQuote }: TradePanelProps) {
             <Input
               id="quantity"
               inputMode="numeric"
+              disabled={!portfolioReady}
               pattern="[0-9]*"
               value={qtyInput}
               onChange={(e) => setQtyInput(e.target.value.replace(/[^0-9]/g, ""))}

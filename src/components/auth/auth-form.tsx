@@ -8,12 +8,11 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { signIn, signUp } from "@/lib/auth/auth-client";
+import { safeRedirect } from "@/lib/auth/redirect";
 import { signInSchema, signUpSchema } from "@/lib/validation/auth";
 
 type Mode = "login" | "signup";
 type Errors = Partial<Record<"name" | "email" | "password" | "confirmPassword" | "_", string>>;
-
-const SAFE_REDIRECT = /^\/(?!\/)[^\s]*$/;
 
 export function AuthForm({ mode }: { mode: Mode }) {
   const router = useRouter();
@@ -21,8 +20,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
   const [errors, setErrors] = useState<Errors>({});
   const [submitting, setSubmitting] = useState(false);
 
-  const next = params.get("next");
-  const redirectTo = next && SAFE_REDIRECT.test(next) ? next : "/dashboard";
+  const redirectTo = safeRedirect(params.get("next"));
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();

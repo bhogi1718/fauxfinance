@@ -23,7 +23,7 @@ export default defineConfig({
   webServer: externalUrl
     ? undefined
     : {
-        command: `npm run build && npx next start --port ${PORT}`,
+        command: `npm run build && node node_modules/next/dist/bin/next start --port ${PORT}`,
         url: `${baseURL}/api/health`,
         reuseExistingServer: false,
         timeout: 240_000,

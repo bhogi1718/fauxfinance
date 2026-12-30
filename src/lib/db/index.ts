@@ -6,7 +6,7 @@ import * as schema from "./schema";
 // Reuse the connection across Next.js dev HMR reloads so we don't leak pools.
 const globalForDb = globalThis as unknown as { pgClient?: ReturnType<typeof postgres> };
 
-const client = globalForDb.pgClient ?? postgres(env.DATABASE_URL, { max: 10 });
+const client = globalForDb.pgClient ?? postgres(env.DATABASE_URL, { max: env.DATABASE_POOL_MAX, connection: { TimeZone: "UTC" } });
 if (env.NODE_ENV !== "production") {
   globalForDb.pgClient = client;
 }

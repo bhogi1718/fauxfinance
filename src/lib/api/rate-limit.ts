@@ -49,13 +49,15 @@ export function rateLimited(resetAt: number) {
   return res;
 }
 
-// Rejects cross-site state-changing requests. Session cookies are SameSite=Lax, which
-// already blocks most CSRF, but an explicit Origin check costs nothing.
+// Rejects cross-site state-changing requests. The public host is what the browser used:
+// behind a proxy or in a container, req.url holds the internal bind address instead.
 export function isSameOrigin(req: Request) {
   const origin = req.headers.get("origin");
   if (!origin) return true; // non-browser clients / same-origin GETs
+  const host =
+    req.headers.get("x-forwarded-host")?.split(",")[0]?.trim() || req.headers.get("host") || new URL(req.url).host;
   try {
-    return new URL(origin).host === new URL(req.url).host;
+    return new URL(origin).host === host;
   } catch {
     return false;
   }

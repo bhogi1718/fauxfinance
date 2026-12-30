@@ -4,7 +4,7 @@ import { db, type Tx } from "@/lib/db";
 import { holdings, transactions, wallets, type Transaction } from "@/lib/db/schema";
 import { getQuote } from "@/lib/market/quotes";
 import { MarketDataError } from "@/lib/market/types";
-import { STARTING_CASH_CENTS, type OrderSide, type StockSymbol } from "./constants";
+import { MAX_QUOTE_AGE_MS, STARTING_CASH_CENTS, type OrderSide, type StockSymbol } from "./constants";
 import { InsufficientFundsError, InsufficientSharesError, QuoteUnavailableError } from "./errors";
 import {
   canAfford,
@@ -32,6 +32,8 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
     if (err instanceof MarketDataError) throw new QuoteUnavailableError(input.symbol);
     throw err;
   });
+
+  if (Date.now() - quote.fetchedAt > MAX_QUOTE_AGE_MS) throw new QuoteUnavailableError(input.symbol);
 
   return input.side === "BUY"
     ? executeBuy(input, quote.priceCents)

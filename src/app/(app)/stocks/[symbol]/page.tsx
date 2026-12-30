@@ -52,7 +52,7 @@ export default async function StockPage({ params }: { params: Params }) {
             <span className="tabular text-3xl font-semibold">{quote ? formatCents(quote.priceCents) : "—"}</span>
             {quote && <PriceChange changeCents={quote.changeCents} changePercent={quote.changePercent} />}
           </div>
-          <MarketStatus lastTradeAt={quote?.lastTradeAt} />
+          <MarketStatus lastTradeAt={quote?.lastTradeAt} simulated={quote?.simulated} />
         </div>
       </div>
 

@@ -12,6 +12,7 @@ export interface Quote {
   // Unix ms of the last trade; used to flag stale/closed-market data.
   lastTradeAt: number;
   fetchedAt: number;
+  simulated: boolean;
 }
 
 // Decimal prices as market data APIs report them; converted to cents by the quote service.

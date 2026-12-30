@@ -51,7 +51,7 @@ export async function GET(req: Request) {
 
   try {
     const { limit, cursor } = parsed.data;
-    return ok(await getTransactionHistory(user.id, limit, cursor ? new Date(cursor) : undefined));
+    return ok(await getTransactionHistory(user.id, limit, cursor));
   } catch (error) {
     return handleError(error, "orders:get");
   }

@@ -55,8 +55,8 @@ export default async function LandingPage() {
           <Button size="lg" render={<Link href={cta.href} />}>
             {cta.label} <ArrowRight />
           </Button>
-          <Button size="lg" variant="outline" render={<Link href="/explore" />}>
-            Browse the market
+          <Button size="lg" variant="outline" render={<Link href="/faq" />}>
+            How it works
           </Button>
         </div>
       </section>

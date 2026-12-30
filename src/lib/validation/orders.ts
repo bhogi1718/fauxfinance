@@ -21,5 +21,12 @@ export type PlaceOrderInput = z.infer<typeof placeOrderSchema>;
 
 export const orderHistoryQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
-  cursor: z.iso.datetime().optional(),
+  // "<ISO time>_<transaction id>", as returned in nextCursor.
+  cursor: z
+    .string()
+    .refine((v) => {
+      const [at, id, ...rest] = v.split("_");
+      return rest.length === 0 && z.iso.datetime().safeParse(at).success && z.uuid().safeParse(id).success;
+    }, "Invalid cursor.")
+    .optional(),
 });

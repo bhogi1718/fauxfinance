@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { handleError, notFound, ok, unauthorized } from "@/lib/api/response";
+import { crossOrigin, isSameOrigin } from "@/lib/api/rate-limit";
 import { getSessionUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { watchlistItems } from "@/lib/db/schema";
@@ -7,7 +8,9 @@ import { isSupportedSymbol } from "@/lib/trading/constants";
 
 export const dynamic = "force-dynamic";
 
-export async function DELETE(_req: Request, { params }: { params: Promise<{ symbol: string }> }) {
+export async function DELETE(req: Request, { params }: { params: Promise<{ symbol: string }> }) {
+  if (!isSameOrigin(req)) return crossOrigin();
+
   const user = await getSessionUser();
   if (!user) return unauthorized();
 

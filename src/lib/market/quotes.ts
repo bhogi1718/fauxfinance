@@ -44,6 +44,7 @@ export async function getQuote(symbol: StockSymbol): Promise<Quote> {
         dayLowCents: toCents(raw.dayLow),
         lastTradeAt: raw.lastTradeAt,
         fetchedAt: Date.now(),
+        simulated: provider.name === "mock",
       };
     });
   } catch (error) {
