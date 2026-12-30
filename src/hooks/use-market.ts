@@ -2,6 +2,7 @@
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api/client";
+import { useSyncExternalStore } from "react";
 import type { Quote } from "@/lib/market/quotes";
 import type { PlaceOrderResult } from "@/lib/trading/engine";
 import type { LeaderboardEntry, PortfolioView } from "@/lib/trading/portfolio";
@@ -21,32 +22,44 @@ export const keys = {
   leaderboard: ["leaderboard"] as const,
 };
 
+const subscribeNever = () => () => {};
+
+// The header may fill the query cache before a streamed page hydrates, so render what the
+// server rendered during hydration and switch to live cache data straight after.
+function useServerFirst<R extends { data: unknown }>(result: R, serverData: R["data"]): R {
+  const hydrated = useSyncExternalStore(subscribeNever, () => true, () => false);
+  return hydrated ? result : { ...result, data: serverData, isPending: serverData === undefined, isError: false };
+}
+
 export function useStocks(initialData?: StockListing[]) {
-  return useQuery({
+  const result = useQuery({
     queryKey: keys.stocks,
     queryFn: () => api<StockListing[]>("/api/stocks"),
     refetchInterval: QUOTE_POLL_MS,
     initialData,
   });
+  return useServerFirst(result, initialData);
 }
 
 export function useQuotes(symbols: StockSymbol[], opts?: { pollMs?: number; initialData?: Record<StockSymbol, Quote | null> }) {
-  return useQuery({
+  const result = useQuery({
     queryKey: keys.quotes(symbols),
     queryFn: () => api<Record<StockSymbol, Quote | null>>(`/api/quotes?symbols=${symbols.join(",")}`),
     refetchInterval: opts?.pollMs ?? QUOTE_POLL_MS,
     enabled: symbols.length > 0,
     initialData: opts?.initialData,
   });
+  return useServerFirst(result, opts?.initialData);
 }
 
 export function usePortfolio(initialData?: PortfolioView) {
-  return useQuery({
+  const result = useQuery({
     queryKey: keys.portfolio,
     queryFn: () => api<PortfolioView>("/api/portfolio"),
     refetchInterval: QUOTE_POLL_MS,
     initialData,
   });
+  return useServerFirst(result, initialData);
 }
 
 export interface WatchlistEntry {
@@ -56,34 +69,38 @@ export interface WatchlistEntry {
 }
 
 export function useWatchlist(initialData?: WatchlistEntry[]) {
-  return useQuery({
+  const result = useQuery({
     queryKey: keys.watchlist,
     queryFn: () => api<WatchlistEntry[]>("/api/watchlist"),
     refetchInterval: QUOTE_POLL_MS,
     initialData,
   });
+  return useServerFirst(result, initialData);
 }
 
 export type HistoryPage = { items: Transaction[]; nextCursor: string | null };
 
 export function useHistory(initialPage?: HistoryPage) {
-  return useInfiniteQuery({
+  const serverData = initialPage ? { pages: [initialPage], pageParams: [null] } : undefined;
+  const result = useInfiniteQuery({
     queryKey: keys.history,
     queryFn: ({ pageParam }) =>
       api<HistoryPage>(`/api/orders?limit=50${pageParam ? `&cursor=${encodeURIComponent(pageParam)}` : ""}`),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
-    initialData: initialPage ? { pages: [initialPage], pageParams: [null] } : undefined,
+    initialData: serverData,
   });
+  return useServerFirst(result, serverData);
 }
 
 export function useLeaderboard(initialData?: LeaderboardEntry[]) {
-  return useQuery({
+  const result = useQuery({
     queryKey: keys.leaderboard,
     queryFn: () => api<LeaderboardEntry[]>("/api/leaderboard"),
     refetchInterval: 30_000,
     initialData,
   });
+  return useServerFirst(result, initialData);
 }
 
 export function usePlaceOrder() {

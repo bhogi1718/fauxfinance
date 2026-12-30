@@ -126,7 +126,7 @@ export function TradePanel({ symbol, initialQuote }: TradePanelProps) {
               className="tabular text-lg"
               aria-describedby="quantity-hint"
             />
-            <p id="quantity-hint" className="text-xs text-muted-foreground">
+            <div id="quantity-hint" className="text-xs text-muted-foreground">
               {!portfolioReady ? (
                 <Skeleton className="inline-block h-3 w-32 align-middle" />
               ) : side === "BUY" ? (
@@ -134,7 +134,7 @@ export function TradePanel({ symbol, initialQuote }: TradePanelProps) {
               ) : (
                 `You own ${formatShares(owned)}`
               )}
-            </p>
+            </div>
           </div>
 
           <Separator />
