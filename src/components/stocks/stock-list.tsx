@@ -6,10 +6,12 @@ import { StockCard, StockCardSkeleton } from "./stock-card";
 
 export function StockList({ initialData, limit }: { initialData?: StockListing[]; limit?: number }) {
   const { data, isPending, isError } = useStocks(initialData);
+  // A limited list sits in a narrow dashboard column, so keep it to one card per row.
+  const grid = limit ? "grid gap-3" : "grid gap-3 md:grid-cols-2";
 
   if (isPending) {
     return (
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className={grid}>
         {Array.from({ length: limit ?? 7 }).map((_, i) => (
           <StockCardSkeleton key={i} />
         ))}
@@ -24,7 +26,7 @@ export function StockList({ initialData, limit }: { initialData?: StockListing[]
   const items = limit ? data.slice(0, limit) : data;
 
   return (
-    <div className="grid gap-3 md:grid-cols-2">
+    <div className={grid}>
       {items.map((stock) => (
         <StockCard
           key={stock.symbol}

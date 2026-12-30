@@ -84,11 +84,11 @@ export function PerformanceChart({ className }: { className?: string }) {
                 tickFormatter={(v: number) => formatTick(v, range)}
               />
               <YAxis
-                width={64}
+                width={76}
                 tickLine={false}
                 axisLine={false}
                 domain={[(min: number) => Math.floor(min - pad), (max: number) => Math.ceil(max + pad)]}
-                tickFormatter={(v: number) => formatCents(v * 100, { compact: true })}
+                tickFormatter={(v: number) => `${Math.round(v).toLocaleString("en-US")}`}
               />
               <ChartTooltip
                 cursor={{ strokeOpacity: 0.3 }}

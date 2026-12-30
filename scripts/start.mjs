@@ -13,4 +13,6 @@ if (!existsSync(path.join(out, "server.js"))) {
 cpSync(path.join(root, ".next", "static"), path.join(out, ".next", "static"), { recursive: true });
 cpSync(path.join(root, "public"), path.join(out, "public"), { recursive: true });
 cpSync(path.join(root, "drizzle"), path.join(out, "drizzle"), { recursive: true });
+// Many Linux shells set HOSTNAME to the machine name, which would bind only that interface.
+process.env.HOSTNAME = process.env.BIND_HOST || "0.0.0.0";
 await import(pathToFileURL(path.join(out, "server.js")).href);

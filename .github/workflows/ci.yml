@@ -12,8 +12,8 @@ concurrency:
 env:
   DATABASE_URL: postgresql://fauxfinance:fauxfinance_dev@localhost:5432/fauxfinance
   BETTER_AUTH_SECRET: ci-only-secret-ci-only-secret-ci-only-secret
-  BETTER_AUTH_URL: http://localhost:3100
-  NEXT_PUBLIC_APP_URL: http://localhost:3100
+  BETTER_AUTH_URL: http://localhost:3187
+  NEXT_PUBLIC_APP_URL: http://localhost:3187
   MARKET_DATA_PROVIDER: mock
 
 jobs:
@@ -43,6 +43,14 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      - run: npm audit --omit=dev --audit-level=high
+
+  docker:
+    name: Production image builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t fauxfinance:ci .
 
   e2e:
     name: End-to-end (Playwright)

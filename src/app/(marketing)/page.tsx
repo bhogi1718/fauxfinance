@@ -64,7 +64,7 @@ export default async function LandingPage() {
       <section aria-labelledby="market-heading" className="pb-16">
         <div className="mb-4 flex items-end justify-between">
           <h2 id="market-heading" className="text-lg font-medium">
-            Live now
+            {featured.some((s) => quotes[s]?.simulated) ? "Simulated market" : "Live now"}
           </h2>
           <Link href="/explore" className="text-sm text-muted-foreground hover:text-foreground">
             All {SUPPORTED_SYMBOLS.length} stocks →

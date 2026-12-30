@@ -8,6 +8,8 @@ A paper-trading platform for US stocks. Every account starts with $100,000 in vi
 
 Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS v4 · shadcn/ui · PostgreSQL · Drizzle ORM · Better Auth · Finnhub (or a built-in simulated market) · TanStack Query · Vitest · Playwright
 
+Development history and open items: [DEVLOG.md](DEVLOG.md).
+
 ## Run it locally
 
 Prerequisites: Node 22+, Docker.
@@ -27,7 +29,7 @@ Without a Finnhub key the app runs on a **simulated market**: deterministic pric
 
 | Script | What it does |
 |---|---|
-| `dev` / `build` / `start` | Next.js |
+| `dev` / `build` / `start` | Develop / build / run the standalone production server |
 | `lint` / `typecheck` | ESLint / `tsc --noEmit` |
 | `test` | Vitest: unit + integration (integration needs Postgres running) |
 | `test:unit` / `test:integration` | Just one project |
@@ -52,28 +54,47 @@ Without a Finnhub key the app runs on a **simulated market**: deterministic pric
 
 - `src/lib/trading/math.test.ts` — pure money math, including cent-precision under repeated awkward prices.
 - `src/lib/trading/engine.db.test.ts` — the engine against a real `fauxfinance_test` database (created and migrated automatically): ledger effects, rejection paths leaving no side effects, user isolation, racing buys, interleaved buy/sell.
-- `e2e/` — Playwright through the real UI on the simulated market: signup, trade, ledger-vs-wallet consistency, guards, watchlist, reset, command palette, auth redirects.
+- `e2e/` — Playwright through the real UI (account settings, CSP and phone-width checks included) on the simulated market: signup, trade, ledger-vs-wallet consistency, guards, watchlist, reset, command palette, auth redirects.
 
 CI (`.github/workflows/ci.yml`) runs lint, typecheck, unit + integration tests, then E2E against a production build.
 
 ## Security notes
 
 - `FINNHUB_API_KEY` and the database URL are read only on the server and never reach the browser.
-- Security headers are set in `next.config.ts`; `X-Powered-By` is off.
-- Order placement and portfolio reset are same-origin-checked and rate limited per user; Better Auth rate limits sign-in/sign-up in production.
-- Environment is validated once at boot (`src/lib/env.ts`); a weak `BETTER_AUTH_SECRET` fails fast.
+- CSP, HSTS and other headers are set in `next.config.ts`.
+- State-changing API routes check the request origin; orders, watchlist changes and resets are rate limited per user; sign-in/sign-up are rate limited in production.
+- Orders never fill against a quote fetched more than two minutes earlier.
+- Deleting an account requires the password. The demo seed refuses to run when `NODE_ENV=production`.
 - Unauthenticated requests to app routes are redirected in `src/proxy.ts`; every protected page re-checks the session.
 
-## Deploying (when you're ready)
+## Deploying
 
-A production `Dockerfile` is included (multi-stage, standalone output, non-root, healthcheck):
+### One host with Docker (app + Postgres)
 
 ```bash
-docker build -t fauxfinance .
-docker run -p 3000:3000 -e DATABASE_URL=… -e BETTER_AUTH_SECRET=… -e BETTER_AUTH_URL=https://your.domain -e FINNHUB_API_KEY=… fauxfinance
+cp .env.production.example .env.production   # fill in the three required values
+docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
 ```
 
-Run `npm run db:migrate:prod` against the target database before the first start. The quote cache and rate limiter are in-process; if you run more than one instance, move both to Redis.
+Migrations run on startup. Check `http://HOST:3000/api/health`, then put a TLS reverse proxy in front. `BETTER_AUTH_URL` must be the exact public origin, and the proxy must send `Host` (or `X-Forwarded-Host`) and `X-Forwarded-For` (sign-in rate limiting is per client IP). Caddy does all of this by default:
+
+```
+fauxfinance.example.com {
+  reverse_proxy localhost:3000
+}
+```
+
+Back up with `docker compose -f docker-compose.prod.yml --env-file .env.production exec db pg_dump -U fauxfinance fauxfinance > backup.sql`.
+
+### Container platform + managed Postgres (Fly.io, Railway, Render, Cloud Run, …)
+
+Deploy the `Dockerfile` with `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `RUN_MIGRATIONS=true` and optionally `FINNHUB_API_KEY`. Health check path: `/api/health`.
+
+### Without Docker
+
+`npm ci && npm run build && npm start` (Node 22+), with the same variables in the environment or `.env`.
+
+The quote cache and rate limiter are in-process: run one instance, or move both to Redis first.
 
 ## Project layout
 
@@ -86,7 +107,9 @@ src/
   lib/market/     provider interface, Finnhub + mock providers, TTL cache, quote service
   lib/auth/       Better Auth config, client, session helpers
   lib/db/         Drizzle client, schema, seed, migrate
-  lib/api/        response envelope, rate limiting
+  lib/api/        response envelope, rate limiting, origin check
+  instrumentation.ts  optional migrate-on-startup
+scripts/start.mjs production start without Docker
   proxy.ts        route-level auth redirects
 e2e/              Playwright specs
 tests/            Vitest global setup and stubs
