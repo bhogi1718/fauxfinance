@@ -11,8 +11,12 @@ export async function MarketingHeader() {
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4">
         <Logo />
         <nav aria-label="Primary" className="hidden items-center gap-6 text-sm text-muted-foreground md:flex">
-          <Link href="/explore" className="hover:text-foreground">Explore</Link>
-          <Link href="/leaderboard" className="hover:text-foreground">Leaderboard</Link>
+          {user && (
+            <>
+              <Link href="/explore" className="hover:text-foreground">Explore</Link>
+              <Link href="/leaderboard" className="hover:text-foreground">Leaderboard</Link>
+            </>
+          )}
           <Link href="/faq" className="hover:text-foreground">FAQ</Link>
         </nav>
         <div className="flex items-center gap-2">

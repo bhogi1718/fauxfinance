@@ -15,6 +15,10 @@ const SAMPLE_BUYS = [
 ] as const;
 
 async function main() {
+  // The demo password is public, so never create this account on a production database by accident.
+  if (process.env.NODE_ENV === "production" && process.env.ALLOW_DEMO_SEED !== "true") {
+    throw new Error("Refusing to seed a demo account in production (set ALLOW_DEMO_SEED=true to override).");
+  }
   const [existing] = await db.select({ id: user.id }).from(user).where(eq(user.email, DEMO.email));
   if (existing) {
     console.log(`Demo user already exists (${DEMO.email}); nothing to do.`);

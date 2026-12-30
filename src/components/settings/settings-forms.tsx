@@ -154,7 +154,7 @@ export function DangerZone() {
   const qc = useQueryClient();
   const [resetting, setResetting] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [confirmText, setConfirmText] = useState("");
+  const [password, setPassword] = useState("");
 
   async function reset() {
     setResetting(true);
@@ -172,10 +172,10 @@ export function DangerZone() {
 
   async function remove() {
     setDeleting(true);
-    const { error } = await authClient.deleteUser({});
+    const { error } = await authClient.deleteUser({ password });
     if (error) {
       setDeleting(false);
-      return toast.error(error.message ?? "Couldn't delete your account.");
+      return toast.error(error.code === "INVALID_PASSWORD" ? "Incorrect password." : (error.message ?? "Couldn't delete your account."));
     }
     router.push("/");
     router.refresh();
@@ -221,19 +221,19 @@ export function DangerZone() {
             <p className="font-medium">Delete account</p>
             <p className="text-sm text-muted-foreground">Removes your account and all of its data.</p>
           </div>
-          <AlertDialog onOpenChange={() => setConfirmText("")}>
+          <AlertDialog onOpenChange={() => setPassword("")}>
             <AlertDialogTrigger render={<Button variant="destructive" />}>Delete account</AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>
                 <AlertDialogTitle>Delete your account?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  This permanently deletes your account, portfolio, and history. Type <span className="font-mono font-medium text-foreground">DELETE</span> to confirm.
+                  This permanently deletes your account, portfolio, and history. Enter your password to confirm.
                 </AlertDialogDescription>
               </AlertDialogHeader>
-              <Input value={confirmText} onChange={(e) => setConfirmText(e.target.value)} placeholder="DELETE" aria-label="Type DELETE to confirm" autoComplete="off" />
+              <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" aria-label="Password" autoComplete="current-password" />
               <AlertDialogFooter>
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction variant="destructive" onClick={remove} disabled={deleting || confirmText !== "DELETE"}>
+                <AlertDialogAction variant="destructive" onClick={remove} disabled={deleting || password.length === 0}>
                   {deleting && <Loader2 className="animate-spin" />}
                   Delete my account
                 </AlertDialogAction>

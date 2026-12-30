@@ -5,6 +5,7 @@ import type { StockSymbol } from "./constants";
 
 // Control prices per test instead of hitting a market data provider.
 const prices = new Map<StockSymbol, number>();
+let quoteAgeMs = 0;
 vi.mock("@/lib/market/quotes", () => ({
   getQuote: vi.fn(async (symbol: StockSymbol): Promise<Quote> => {
     const priceCents = prices.get(symbol);
@@ -19,7 +20,8 @@ vi.mock("@/lib/market/quotes", () => ({
       dayHighCents: priceCents,
       dayLowCents: priceCents,
       lastTradeAt: Date.now(),
-      fetchedAt: Date.now(),
+      fetchedAt: Date.now() - quoteAgeMs,
+      simulated: true,
     };
   }),
   getQuotes: vi.fn(),
@@ -29,7 +31,7 @@ const { db } = await import("@/lib/db");
 const { holdings, transactions, user, wallets } = await import("@/lib/db/schema");
 const { STARTING_CASH_CENTS } = await import("./constants");
 const { placeOrder } = await import("./engine");
-const { InsufficientFundsError, InsufficientSharesError } = await import("./errors");
+const { InsufficientFundsError, InsufficientSharesError, QuoteUnavailableError } = await import("./errors");
 
 let userId: string;
 
@@ -59,6 +61,7 @@ async function ledger(id = userId) {
 
 beforeEach(async () => {
   prices.clear();
+  quoteAgeMs = 0;
   userId = await createUser();
 });
 
@@ -109,6 +112,15 @@ describe("placeOrder — buy", () => {
 
     expect((await wallet()).balanceCents).toBe(STARTING_CASH_CENTS);
     expect(await holding("NVDA")).toBeNull();
+    expect(await ledger()).toHaveLength(0);
+  });
+
+  it("refuses to fill against a stale quote", async () => {
+    prices.set("AAPL", 15_000);
+    quoteAgeMs = 10 * 60 * 1000;
+    await expect(placeOrder({ userId, symbol: "AAPL", side: "BUY", quantity: 1 })).rejects.toBeInstanceOf(
+      QuoteUnavailableError,
+    );
     expect(await ledger()).toHaveLength(0);
   });
 

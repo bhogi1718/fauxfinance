@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, lt, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { holdings, transactions, user, wallets, watchlistItems } from "@/lib/db/schema";
 import { getQuotes, type Quote } from "@/lib/market/quotes";
@@ -107,21 +107,26 @@ export async function getPortfolio(userId: string): Promise<PortfolioView> {
   };
 }
 
-export async function getTransactionHistory(userId: string, limit = 50, before?: Date) {
-  const where = before
-    ? and(eq(transactions.userId, userId), lt(transactions.createdAt, before))
-    : eq(transactions.userId, userId);
+export async function getTransactionHistory(userId: string, limit = 50, cursor?: string) {
+  // JS dates carry milliseconds, Postgres microseconds: compare at millisecond precision.
+  const createdMs = sql`date_trunc('milliseconds', ${transactions.createdAt})`;
+  let where = eq(transactions.userId, userId);
+  if (cursor) {
+    const [at, id] = cursor.split("_");
+    where = and(where, sql`(${createdMs}, ${transactions.id}) < (${at}::timestamp, ${id}::uuid)`)!;
+  }
 
   const rows = await db
     .select()
     .from(transactions)
     .where(where)
-    .orderBy(desc(transactions.createdAt))
+    .orderBy(sql`${createdMs} desc`, desc(transactions.id))
     .limit(limit + 1);
 
   const hasMore = rows.length > limit;
   const items = hasMore ? rows.slice(0, limit) : rows;
-  return { items, nextCursor: hasMore ? items[items.length - 1].createdAt.toISOString() : null };
+  const last = items[items.length - 1];
+  return { items, nextCursor: hasMore ? `${last.createdAt.toISOString()}_${last.id}` : null };
 }
 
 export async function getWatchlist(userId: string) {
@@ -158,41 +163,37 @@ export interface LeaderboardEntry {
   holdingsCount: number;
 }
 
+// Ranked in the database so the cost doesn't grow with a full table load per request.
 export async function getLeaderboard(limit = 25): Promise<LeaderboardEntry[]> {
   const quotes = await getQuotes(SUPPORTED_SYMBOLS);
+  const prices = sql.join(
+    SUPPORTED_SYMBOLS.map((s) => sql`(${s}::text, ${quotes[s]?.priceCents ?? null}::bigint)`),
+    sql`, `,
+  );
+  // A holding with no live quote is valued at cost, matching getPortfolio.
+  const totalValue = sql<string>`${wallets.balanceCents} + coalesce(sum(${holdings.quantity} * coalesce(p.price, ${holdings.avgCostCents})), 0)`;
 
-  const users = await db
-    .select({ id: user.id, name: user.name, cashCents: wallets.balanceCents })
-    .from(user)
-    .innerJoin(wallets, eq(wallets.userId, user.id));
-
-  const allHoldings = await db
-    .select({ userId: holdings.userId, symbol: holdings.symbol, quantity: holdings.quantity, avgCostCents: holdings.avgCostCents })
-    .from(holdings);
-
-  const byUser = new Map<string, { valueCents: number; count: number }>();
-  for (const h of allHoldings) {
-    if (!isSupportedSymbol(h.symbol)) continue;
-    const price = quotes[h.symbol]?.priceCents ?? h.avgCostCents;
-    const entry = byUser.get(h.userId) ?? { valueCents: 0, count: 0 };
-    entry.valueCents += h.quantity * price;
-    entry.count += 1;
-    byUser.set(h.userId, entry);
-  }
-
-  return users
-    .map((u) => {
-      const agg = byUser.get(u.id) ?? { valueCents: 0, count: 0 };
-      const totalValueCents = u.cashCents + agg.valueCents;
-      return {
-        userId: u.id,
-        name: u.name,
-        totalValueCents,
-        totalReturnPercent: computeReturnPercent(totalValueCents, STARTING_CASH_CENTS),
-        holdingsCount: agg.count,
-      };
+  const rows = await db
+    .select({
+      userId: user.id,
+      name: user.name,
+      totalValueCents: totalValue,
+      holdingsCount: sql<string>`count(${holdings.id})`,
     })
-    .sort((a, b) => b.totalValueCents - a.totalValueCents)
-    .slice(0, limit)
-    .map((entry, i) => ({ rank: i + 1, ...entry }));
+    .from(user)
+    .innerJoin(wallets, eq(wallets.userId, user.id))
+    .leftJoin(holdings, eq(holdings.userId, user.id))
+    .leftJoin(sql`(values ${prices}) as p(symbol, price)`, sql`p.symbol = ${holdings.symbol}`)
+    .groupBy(user.id, user.name, wallets.balanceCents)
+    .orderBy(sql`${totalValue} desc`, user.createdAt)
+    .limit(limit);
+
+  return rows.map((row, i) => ({
+    rank: i + 1,
+    userId: row.userId,
+    name: row.name,
+    totalValueCents: Number(row.totalValueCents),
+    totalReturnPercent: computeReturnPercent(Number(row.totalValueCents), STARTING_CASH_CENTS),
+    holdingsCount: Number(row.holdingsCount),
+  }));
 }

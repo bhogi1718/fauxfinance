@@ -4,6 +4,7 @@ node_modules
 .env
 .env.*
 !.env.example
+docker-compose*.yml
 test-results
 playwright-report
 e2e

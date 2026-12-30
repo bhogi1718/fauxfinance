@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, gte } from "drizzle-orm";
+import { and, desc, eq, gte, lt } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { portfolioSnapshots, user } from "@/lib/db/schema";
 import { STARTING_CASH_CENTS } from "./constants";
@@ -76,7 +76,7 @@ export async function getPerformance(
     const [prior] = await db
       .select({ totalValueCents: portfolioSnapshots.totalValueCents, cashCents: portfolioSnapshots.cashCents })
       .from(portfolioSnapshots)
-      .where(eq(portfolioSnapshots.userId, userId))
+      .where(and(eq(portfolioSnapshots.userId, userId), lt(portfolioSnapshots.createdAt, since)))
       .orderBy(desc(portfolioSnapshots.createdAt))
       .limit(1);
     const carried = prior ?? { totalValueCents: STARTING_CASH_CENTS, cashCents: STARTING_CASH_CENTS };
